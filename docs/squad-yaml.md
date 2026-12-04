@@ -428,8 +428,9 @@ seat's role defaulting to its handle). The mapping is `internal/amqexport`.
   `shared_cwd_exception`, `operator_interaction`, `task_budget`, and a seat's
   `worktree`, `tools` and `actor_mode`; team rules and briefs (AMQ reads rules
   from the repository's instruction file).
-- **Refusals, all before anything is written (exit 1):**
-  `export_squad_missing`, `export_squad_invalid`, `export_role_missing`,
+- **Refusals, all before anything is written:** `export_squad_missing` (no
+  squad.yaml at the project) is exit 2; the rest are exit 1:
+  `export_squad_invalid`, `export_role_missing`,
   `export_name_collision` (two sources give one role file name: a role `review`
   with a variant for the seat `api` and a role `review-api`),
   `export_name_invalid`, `export_target_exists` (every target that exists, in

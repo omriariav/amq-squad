@@ -187,34 +187,35 @@ Write what you find to notes/.
 	}
 }
 
-// Every refusal is a user error (exit 1) that names its code and writes
-// nothing.
+// Every refusal names its code and writes nothing. A missing squad.yaml is
+// project state (exit 2); every other refusal is a user error (exit 1).
 func TestExportRefusals(t *testing.T) {
 	collision := "schema: 1\nseats:\n  - handle: api\n    role: review\n    runtime: claude\n  - handle: web\n    role: review\n    runtime: codex\n  - handle: other\n    role: review-api\n    runtime: claude\n"
 	staged := map[string]string{"review": "# Review\n\nReview.\n", "review-api": "# Review API\n\nReview the API.\n"}
 	for _, tc := range []struct {
 		name, want string
+		exit       int
 		setup      func(t *testing.T) string
 	}{
-		{"name collision", "export_name_collision: two sources give one role file name; rename a role in squad.yaml [.amq/roles/review-api.json from role review for seat api and from role review-api]",
+		{"name collision", "export_name_collision: two sources give one role file name; rename a role in squad.yaml [.amq/roles/review-api.json from role review for seat api and from role review-api]", ExitUser,
 			func(t *testing.T) string { return exportProject(t, collision, staged) }},
-		{"target exists", "export_target_exists: export never overwrites; move these away or remove them, then run it again. Nothing was written [.amq/roles/qa.json; .claude/skills/squad-cto]",
+		{"target exists", "export_target_exists: export never overwrites; move these away or remove them, then run it again. Nothing was written [.amq/roles/qa.json; .claude/skills/squad-cto]", ExitUser,
 			func(t *testing.T) string {
 				p := exportProject(t, exportSquad, map[string]string{"field-notes": exportFieldNotes})
 				writeTestFile(t, filepath.Join(p, ".amq", "roles", "qa.json"), "{}\n")
 				writeTestFile(t, filepath.Join(p, ".claude", "skills", "squad-cto"), "")
 				return p
 			}},
-		{"missing squad.yaml", "export_squad_missing: no squad.yaml at ",
+		{"missing squad.yaml", "export_squad_missing: no squad.yaml at ", ExitSystem,
 			func(t *testing.T) string { t.Setenv("HOME", t.TempDir()); return t.TempDir() }},
-		{"invalid squad.yaml", "export_squad_invalid: ",
+		{"invalid squad.yaml", "export_squad_invalid: ", ExitUser,
 			func(t *testing.T) string { return exportProject(t, "schema: 1\nseats: []\n", nil) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			project := tc.setup(t)
 			out, _, err := captureOutput(t, func() error { return runExport([]string{"--project", project, "--write"}) })
-			if err == nil || ExitCode(err) != ExitUser || !strings.HasPrefix(err.Error(), tc.want) {
-				t.Fatalf("got %v (exit %d), want prefix %q\n%s", err, ExitCode(err), tc.want, out)
+			if err == nil || ExitCode(err) != tc.exit || !strings.HasPrefix(err.Error(), tc.want) {
+				t.Fatalf("got %v (exit %d), want exit %d and prefix %q\n%s", err, ExitCode(err), tc.exit, tc.want, out)
 			}
 			if _, err := os.Lstat(filepath.Join(project, ".amq", "launch.json")); err == nil {
 				t.Fatal("a refusal wrote launch.json")

@@ -675,7 +675,6 @@ worktrees, tool profiles). See
 [docs/squad-yaml.md](docs/squad-yaml.md#to-plain-amq-export).
 
 ```sh
-# skill-invocation-check:skip — exits 1 (export_squad_missing) where no squad.yaml exists, by design
 amq-squad export --project .
 ```
 

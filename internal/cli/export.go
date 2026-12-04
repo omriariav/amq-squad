@@ -52,8 +52,9 @@ Flags:
   --project DIR   the repository root that holds squad.yaml (default: the current directory)
   --write         write the files (default: a dry run)
 
-Exit codes: 0 success, 1 a refusal or usage error, 2 a system error or
-export_refused_credential, 3 a write that stopped part way (the files written stay).
+Exit codes: 0 success, 1 a refusal or usage error, 2 a system error,
+export_squad_missing or export_refused_credential, 3 a write that stopped part
+way (the files written stay).
 
 Examples:
   amq-squad export
@@ -281,10 +282,15 @@ func exportWrite(dir string, files []amqexport.File) ([]string, error) {
 	return done, nil
 }
 
-// exportError makes an export refusal a user error (exit 1).
+// exportError makes an export refusal a user error (exit 1), except
+// export_squad_missing: a project without squad.yaml is state the caller cannot
+// change by changing arguments, a system error (exit 2) as in the other verbs.
 func exportError(err error) error {
 	var r *amqexport.Refusal
 	if errors.As(err, &r) {
+		if r.Code == amqexport.CodeSquadMissing {
+			return &codedExitError{code: ExitSystem, msg: r.Error()}
+		}
 		return UsageError(r.Error())
 	}
 	return err
