@@ -602,7 +602,7 @@ amq-squad remote status
 
 | Area | Verbs |
 | --- | --- |
-| Host and setup | `doctor`, `trust`, `roles`, `role draft`, `team propose/apply/show/check/draft-rules`, `brief`, `migrate`, `uninstall`, `version` |
+| Host and setup | `doctor`, `trust`, `roles`, `role draft`, `team propose/apply/show/check/draft-rules`, `brief`, `migrate`, `export`, `uninstall`, `version` |
 | Launch | `lead`, `scheduler run/relaunch`, `seat-exec` (AMQ runs it), `pi run/verify/path` |
 | Work | `task add/list/show/claim/renew/done/fail/block/release/reset/set/cancel/widen/reconcile`, `dispatch`, `seat commit`, `worktree` |
 | Hook verbs | `context`, `guard`, `evidence ingest`, `evidence list` |
@@ -660,6 +660,23 @@ v2 field it did not map:
 ```sh
 # skill-invocation-check:skip — exits 1 (migrate_input_invalid) where no v2 profile exists, by design
 amq-squad migrate .amq-squad/team.json
+```
+
+## Running the seats on plain AMQ
+
+`amq-squad export` converts squad.yaml once into what AMQ's own launcher reads,
+so the same seats start with `amq setup` and `amq launch` and no amq-squad:
+`.amq/launch.json`, one AMQ role file per role under `.amq/roles/`, and one
+skill per role (`.agents/skills/squad-<role>/SKILL.md`, linked from
+`.claude/skills/` and `.grok/skills/` for those seats) that carries the role's
+text. It is a dry run unless `--write` is given, never overwrites a file, and
+prints every squad.yaml key AMQ has no place for (the lead, the grant keys,
+worktrees, tool profiles). See
+[docs/squad-yaml.md](docs/squad-yaml.md#to-plain-amq-export).
+
+```sh
+# skill-invocation-check:skip — exits 1 (export_squad_missing) where no squad.yaml exists, by design
+amq-squad export --project .
 ```
 
 ## Where the plan and evidence live

@@ -289,6 +289,9 @@ does not do</a></li>
 <li><a href="#uninstall" id="toc-uninstall">Uninstall</a></li>
 <li><a href="#upgrading-from-v2" id="toc-upgrading-from-v2">Upgrading
 from v2</a></li>
+<li><a href="#running-the-seats-on-plain-amq"
+id="toc-running-the-seats-on-plain-amq">Running the seats on plain
+AMQ</a></li>
 <li><a href="#where-the-plan-and-evidence-live"
 id="toc-where-the-plan-and-evidence-live">Where the plan and evidence
 live</a></li>
@@ -932,8 +935,8 @@ the reference. The verbs:</p>
 <td><code>doctor</code>, <code>trust</code>, <code>roles</code>,
 <code>role draft</code>,
 <code>team propose/apply/show/check/draft-rules</code>,
-<code>brief</code>, <code>migrate</code>, <code>uninstall</code>,
-<code>version</code></td>
+<code>brief</code>, <code>migrate</code>, <code>export</code>,
+<code>uninstall</code>, <code>version</code></td>
 </tr>
 <tr>
 <td>Launch</td>
@@ -1024,6 +1027,23 @@ field it did not map:</p>
 <div class="sourceCode" id="cb17"><pre
 class="sourceCode sh"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># skill-invocation-check:skip — exits 1 (migrate_input_invalid) where no v2 profile exists, by design</span></span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="ex">amq-squad</span> migrate .amq-squad/team.json</span></code></pre></div>
+<h2 id="running-the-seats-on-plain-amq">Running the seats on plain
+AMQ</h2>
+<p><code>amq-squad export</code> converts squad.yaml once into what
+AMQ's own launcher reads, so the same seats start with
+<code>amq setup</code> and <code>amq launch</code> and no amq-squad:
+<code>.amq/launch.json</code>, one AMQ role file per role under
+<code>.amq/roles/</code>, and one skill per role
+(<code>.agents/skills/squad-&lt;role&gt;/SKILL.md</code>, linked from
+<code>.claude/skills/</code> and <code>.grok/skills/</code> for those
+seats) that carries the role's text. It is a dry run unless
+<code>--write</code> is given, never overwrites a file, and prints every
+squad.yaml key AMQ has no place for (the lead, the grant keys,
+worktrees, tool profiles). See <a
+href="docs/squad-yaml.md#to-plain-amq-export">docs/squad-yaml.md</a>.</p>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode sh"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># skill-invocation-check:skip — exits 1 (export_squad_missing) where no squad.yaml exists, by design</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="ex">amq-squad</span> export <span class="at">--project</span> .</span></code></pre></div>
 <h2 id="where-the-plan-and-evidence-live">Where the plan and evidence
 live</h2>
 <table>

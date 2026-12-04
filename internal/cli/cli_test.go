@@ -294,6 +294,7 @@ func TestCompletionTopCommandsMatchesPublicCatalog(t *testing.T) {
 		"doctor":      true,
 		"trust":       true,
 		"migrate":     true,
+		"export":      true,
 		"worktree":    true,
 		"version":     true,
 		"help":        true,
