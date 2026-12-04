@@ -132,11 +132,20 @@ echo "share: $ROOT session $SESSION, name \"$NAME\", $DAYS-day window"
 # The script stops at an amq-remote below v0.116.2, the version brief
 # 5-amq-B's rows ran against; the mailbox kind dates from AMQ v0.111.0 (PR
 # #1226). Doctor's floor for this build (0.140.0) is doctor's check.
+# remote_meets_floor compares major.minor.patch numerically with 0.116.2;
+# a suffix after the patch number is ignored, and a version that is not
+# major.minor.patch fails. Bash 3.2 (macOS /bin/bash) runs it.
+remote_meets_floor() {
+  local re='^([0-9]+)\.([0-9]+)\.([0-9]+)([^0-9].*)?$' major minor patch
+  [[ $1 =~ $re ]] || return 1
+  major=$((10#${BASH_REMATCH[1]})) minor=$((10#${BASH_REMATCH[2]})) patch=$((10#${BASH_REMATCH[3]}))
+  ((major > 0 || minor > 116 || (minor == 116 && patch >= 2)))
+}
 RV=$(amq-remote version 2>/dev/null | awk '{print $2}')
-case $RV in
-  0.11[7-9].* | 0.1[2-9][0-9].* | [1-9].* | 0.116.[2-9] | 0.116.[1-9][0-9]) ;;
-  *) echo "amq-remote ${RV:-not found} is below v0.116.2, the floor for the mailbox adapter; upgrade AMQ first" >&2; exit 2 ;;
-esac
+if ! remote_meets_floor "$RV"; then
+  echo "amq-remote ${RV:-not found} is below v0.116.2, the floor for the mailbox adapter; upgrade AMQ first" >&2
+  exit 2
+fi
 if [[ ! -f $ROOT/meta/config.json ]]; then
   echo "== A: amq init (endpoint handle remote, mailbox handle $HANDLE)"
   AMQ_NO_UPDATE_CHECK=1 amq init --root "$ROOT" --agents "remote,$HANDLE" >/dev/null
