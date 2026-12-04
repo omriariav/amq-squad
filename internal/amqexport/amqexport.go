@@ -31,6 +31,7 @@ const (
 	CodeSquadMissing  = "export_squad_missing"      // no squad.yaml at the project
 	CodeSquadInvalid  = "export_squad_invalid"      // squad.yaml does not load
 	CodeRoleMissing   = "export_role_missing"       // a seat's role is neither a catalog role nor staged
+	CodeEffortInvalid = "export_effort_invalid"     // a seat's effort is one AMQ's adapter refuses
 	CodeNameCollision = "export_name_collision"     // two sources give one generated name
 	CodeNameInvalid   = "export_name_invalid"       // a generated name fails AMQ's handle rule or the skill name rule
 	CodeTargetExists  = "export_target_exists"      // a file export would write exists; it never overwrites
@@ -137,8 +138,9 @@ func InitialInput(roleID string) string {
 	return "Use the " + SkillName(roleID) + " skill for this seat."
 }
 
-// Build maps the squad. It refuses a role without text, a generated name that
-// two sources share, and a generated name AMQ or a skill loader would refuse.
+// Build maps the squad. It refuses a role without text, an effort AMQ's
+// adapter refuses, a generated name that two sources share, and a generated
+// name AMQ or a skill loader would refuse.
 func Build(in Input) (*Plan, error) {
 	seats := in.Squad.Resolved()
 	p := &Plan{Session: in.Squad.Session}
@@ -163,6 +165,15 @@ func Build(in Input) (*Plan, error) {
 	}
 	if len(missing) > 0 {
 		return nil, &Refusal{Code: CodeRoleMissing, Detail: "a seat's role is neither a catalog role nor staged at .amq-squad/roles/<id>.md", Items: missing}
+	}
+	var badEffort []string
+	for _, s := range seats {
+		if accepted, checked := adapterEfforts[s.Runtime]; checked && s.Effort != "" && !slices.Contains(accepted, s.Effort) {
+			badEffort = append(badEffort, fmt.Sprintf("seat %s (%s) effort %q, accepted: %s", s.Handle, s.Runtime, s.Effort, strings.Join(accepted, ", ")))
+		}
+	}
+	if len(badEffort) > 0 {
+		return nil, &Refusal{Code: CodeEffortInvalid, Detail: "AMQ's adapter refuses a seat's effort; set one it accepts in squad.yaml", Items: badEffort}
 	}
 
 	// name every role file, then refuse a collision or a bad name before
@@ -255,6 +266,17 @@ func Build(in Input) (*Plan, error) {
 	}
 	p.Dropped = dropped(in)
 	return p, nil
+}
+
+// adapterEfforts are the effort values AMQ's launch adapters accept, by
+// runtime, matched exactly: claude and grok as --effort, codex as
+// -c model_reasoning_effort=. A role file carrying any other value is refused
+// by amq setup and amq launch. cursor-agent and pi carry no effort, so theirs
+// is dropped and not checked.
+var adapterEfforts = map[string][]string{
+	"claude": {"low", "medium", "high", "xhigh", "max"},
+	"grok":   {"low", "medium", "high", "xhigh", "max"},
+	"codex":  {"minimal", "low", "medium", "high", "xhigh"},
 }
 
 // command is the role file's command for a seat: what AMQ's adapter admits

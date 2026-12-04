@@ -3,8 +3,10 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -192,6 +194,7 @@ Write what you find to notes/.
 func TestExportRefusals(t *testing.T) {
 	collision := "schema: 1\nseats:\n  - handle: api\n    role: review\n    runtime: claude\n  - handle: web\n    role: review\n    runtime: codex\n  - handle: other\n    role: review-api\n    runtime: claude\n"
 	staged := map[string]string{"review": "# Review\n\nReview.\n", "review-api": "# Review API\n\nReview the API.\n"}
+	var outside string // the directory a symlinked .amq points to, outside the project
 	for _, tc := range []struct {
 		name, want string
 		exit       int
@@ -210,16 +213,81 @@ func TestExportRefusals(t *testing.T) {
 			func(t *testing.T) string { t.Setenv("HOME", t.TempDir()); return t.TempDir() }},
 		{"invalid squad.yaml", "export_squad_invalid: ", ExitUser,
 			func(t *testing.T) string { return exportProject(t, "schema: 1\nseats: []\n", nil) }},
+		// Pre-merge review: an effort AMQ's adapter refuses was exported, and
+		// amq setup and amq launch then refused the role file.
+		{"effort AMQ refuses", `export_effort_invalid: AMQ's adapter refuses a seat's effort; set one it accepts in squad.yaml [seat api (claude) effort "minimal", accepted: low, medium, high, xhigh, max]`, ExitUser,
+			func(t *testing.T) string {
+				return exportProject(t, "schema: 1\nseats:\n  - handle: api\n    role: cto\n    runtime: claude\n    effort: minimal\n", nil)
+			}},
+		{"symlinked .amq", "export_path_blocked: a directory on the way to a target is a symlink or a file. Nothing was written [.amq]", ExitUser,
+			func(t *testing.T) string {
+				p := exportProject(t, exportSquad, map[string]string{"field-notes": exportFieldNotes})
+				outside = t.TempDir()
+				if err := os.Symlink(outside, filepath.Join(p, ".amq")); err != nil {
+					t.Fatal(err)
+				}
+				return p
+			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			outside = ""
 			project := tc.setup(t)
+			before := exportTree(t, project)
 			out, _, err := captureOutput(t, func() error { return runExport([]string{"--project", project, "--write"}) })
 			if err == nil || ExitCode(err) != tc.exit || !strings.HasPrefix(err.Error(), tc.want) {
 				t.Fatalf("got %v (exit %d), want exit %d and prefix %q\n%s", err, ExitCode(err), tc.exit, tc.want, out)
 			}
-			if _, err := os.Lstat(filepath.Join(project, ".amq", "launch.json")); err == nil {
-				t.Fatal("a refusal wrote launch.json")
+			if after := exportTree(t, project); !slices.Equal(before, after) {
+				t.Fatalf("a refusal changed the project:\nbefore %q\nafter  %q", before, after)
+			}
+			if outside != "" {
+				if got := exportTree(t, outside); len(got) > 0 {
+					t.Fatalf("a refusal wrote through the symlink: %q", got)
+				}
 			}
 		})
+	}
+}
+
+// exportTree lists every path under dir, without following symlinks.
+func exportTree(t *testing.T, dir string) []string {
+	t.Helper()
+	var paths []string
+	err := filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p != dir {
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return paths
+}
+
+// A --write that stops part way is exit 3, lists the files it wrote, and
+// says how to run again.
+func TestExportPartialWrite(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into a read-only directory")
+	}
+	project := exportProject(t, "schema: 1\nseats:\n  - handle: api\n    role: cto\n    runtime: claude\n", nil)
+	skills := filepath.Join(project, ".agents", "skills")
+	if err := os.MkdirAll(skills, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(skills, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(skills, 0o755) })
+	out, _, err := captureOutput(t, func() error { return runExport([]string{"--project", project, "--write"}) })
+	if ExitCode(err) != ExitPartial || !strings.HasSuffix(err.Error(), "; "+exportRerun) {
+		t.Fatalf("got %v (exit %d), want exit 3 ending with the rerun sentence", err, ExitCode(err))
+	}
+	if want := "  done: .amq/launch.json\n  done: .amq/roles/cto.json\n"; !strings.HasSuffix(out, want) {
+		t.Fatalf("output %q does not end with %q", out, want)
 	}
 }

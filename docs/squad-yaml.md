@@ -417,7 +417,8 @@ seat's role defaulting to its handle). The mapping is `internal/amqexport`.
   M` (with `adapter` `cursor` and no initial input: the report says to send the
   sentence in the seat's first AMQ message) and `pi` alone (a pi seat's model or
   effort is dropped and reported). amq-squad's own permission and sandbox flags
-  are not carried.
+  are not carried. A cursor seat gets no initial input and no skill link, so its
+  first message is pasted by hand.
 - **`.agents/skills/squad-<role>/SKILL.md`**: the role text a seat gets today
   (the staged `.amq-squad/roles/<role>.md` without its frontmatter, else the
   catalog role), under a `name` and `description` frontmatter. A role a claude
@@ -430,12 +431,19 @@ seat's role defaulting to its handle). The mapping is `internal/amqexport`.
   from the repository's instruction file).
 - **Refusals, all before anything is written:** `export_squad_missing` (no
   squad.yaml at the project) is exit 2; the rest are exit 1:
-  `export_squad_invalid`, `export_role_missing`,
+  `export_squad_invalid`, `export_role_missing`, `export_effort_invalid` (every
+  seat whose effort AMQ's adapter refuses, with the values it accepts: claude
+  and grok `low`, `medium`, `high`, `xhigh`, `max`; codex `minimal`, `low`,
+  `medium`, `high`, `xhigh`),
   `export_name_collision` (two sources give one role file name: a role `review`
   with a variant for the seat `api` and a role `review-api`),
   `export_name_invalid`, `export_target_exists` (every target that exists, in
   one refusal) and `export_path_blocked` (a directory on the way is a symlink or
-  a file). A write that fails part way is exit 3 and lists what was written.
+  a file). A role id with `_` cannot be exported, because its skill name fails
+  the skill-name rule; rename the role in squad.yaml first. A write that fails
+  part way is exit 3 and lists what was written; a rerun refuses with
+  `export_target_exists` for the files written, so delete the files listed as
+  done, then run export again.
 - **One output funnel.** As in migrate, everything it prints or writes passes
   `redact.Block` first; a role text that would change is refused
   `export_refused_credential` (exit 2) before anything is written.

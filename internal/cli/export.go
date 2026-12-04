@@ -41,8 +41,9 @@ them to what plain "amq setup" and "amq launch" read:
 Without --write it changes nothing and prints the report and every file with its
 content. With --write it writes them (files 0644, directories 0755). It never
 overwrites: before writing anything it refuses with export_target_exists, naming
-every target that exists, and with export_name_collision when two sources give
-one role file name. The report names every squad.yaml key and seat setting AMQ has
+every target that exists, with export_name_collision when two sources give
+one role file name, and with export_effort_invalid for a seat effort AMQ's
+adapter refuses. The report names every squad.yaml key and seat setting AMQ has
 no place for (the lead, the grant keys, worktrees, tool profiles, a pi seat's
 model). Team rules and briefs are not converted. Everything it prints passes the
 credential redaction; output that would change there is refused with
@@ -140,18 +141,22 @@ func exportRun(args []string, out *strings.Builder) error {
 	if *write {
 		if done, err := exportWrite(dir, plan.Files); err != nil {
 			if len(done) == 0 {
-				return fmt.Errorf("export: nothing was written: %w", err)
+				return fmt.Errorf("export: no file was written: %w", err)
 			}
 			fmt.Fprintf(out, "amq-squad export: --write stopped after %d of %d; the files below were written and stay.\n", len(done), len(plan.Files))
 			for _, f := range done {
 				fmt.Fprintf(out, "  done: %s\n", f)
 			}
-			return &PartialError{Message: "export: " + err.Error(), Cause: err}
+			return &PartialError{Message: "export: " + err.Error() + "; " + exportRerun, Cause: err}
 		}
 	}
 	out.WriteString(report)
 	return nil
 }
+
+// exportRerun is what a partial --write leaves the caller to do: export never
+// overwrites, so the files already written must go before it runs again.
+const exportRerun = "a rerun refuses with export_target_exists for the files written; delete the files listed as done, then run export again"
 
 // exportInput reads squad.yaml (against the owner grant, as team.LoadSquad
 // does), the keys it sets and the text of every role a seat holds.
