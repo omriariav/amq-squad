@@ -397,6 +397,57 @@ by field mapping.
   under the profile, a key under launch.local.json, an input file name, a
   removal path, the output), exits 2 and prints nothing else.
 
+## To plain AMQ (export)
+
+`amq-squad export [--project DIR] [--write]` converts squad.yaml once into the
+files AMQ's launcher reads natively, so the same seats start with plain
+`amq setup` and `amq launch` (an AMQ release that supports launch roles). It
+reads the squad as `ParseSquad` and `Resolved` give it (defaults applied, a
+seat's role defaulting to its handle). The mapping is `internal/amqexport`.
+
+- **`.amq/launch.json`**: `schema` 1, `default_session` from `session`, one
+  `{handle, role}` per seat in squad.yaml order, `layout` columns.
+- **`.amq/roles/<name>.json`**: `schema` 1, `command`, `resume_policy`
+  `resume` and an `initial_input` argument `Use the squad-<role> skill for this
+  seat.` with its sha256. Seats of one role whose command is the same share
+  `<role>.json`; when a role's seats differ in runtime, model or effort, each
+  seat of it gets `<role>-<handle>.json`. The command is what AMQ's adapter
+  admits: `claude --model M --effort E`, `codex --model M -c
+  model_reasoning_effort=E`, `grok --model M --effort E`, `cursor-agent --model
+  M` (with `adapter` `cursor` and no initial input: the report says to send the
+  sentence in the seat's first AMQ message) and `pi` alone (a pi seat's model or
+  effort is dropped and reported). amq-squad's own permission and sandbox flags
+  are not carried. A cursor seat gets no initial input and no skill link, so its
+  first message is pasted by hand.
+- **`.agents/skills/squad-<role>/SKILL.md`**: the role text a seat gets today
+  (the staged `.amq-squad/roles/<role>.md` without its frontmatter, else the
+  catalog role), under a `name` and `description` frontmatter. A role a claude
+  seat holds also gets the relative link `.claude/skills/squad-<role>`, a grok
+  seat's `.grok/skills/squad-<role>`; Codex and Pi read `.agents/skills/`.
+- **Not converted, each named in the report:** `lead`, `lead_mode`, every grant
+  key, `execution_mode`, `control_root`, `target_project_root`,
+  `shared_cwd_exception`, `operator_interaction`, `task_budget`, and a seat's
+  `worktree`, `tools` and `actor_mode`; team rules and briefs (AMQ reads rules
+  from the repository's instruction file).
+- **Refusals, all before anything is written:** `export_squad_missing` (no
+  squad.yaml at the project) is exit 2; the rest are exit 1:
+  `export_squad_invalid`, `export_role_missing`, `export_effort_invalid` (every
+  seat whose effort AMQ's adapter refuses, with the values it accepts: claude
+  and grok `low`, `medium`, `high`, `xhigh`, `max`; codex `minimal`, `low`,
+  `medium`, `high`, `xhigh`),
+  `export_name_collision` (two sources give one role file name: a role `review`
+  with a variant for the seat `api` and a role `review-api`),
+  `export_name_invalid`, `export_target_exists` (every target that exists, in
+  one refusal) and `export_path_blocked` (a directory on the way is a symlink or
+  a file). A role id with `_` cannot be exported, because its skill name fails
+  the skill-name rule; rename the role in squad.yaml first. A write that fails
+  part way is exit 3 and lists what was written; a rerun refuses with
+  `export_target_exists` for the files written, so delete the files listed as
+  done, then run export again.
+- **One output funnel.** As in migrate, everything it prints or writes passes
+  `redact.Block` first; a role text that would change is refused
+  `export_refused_credential` (exit 2) before anything is written.
+
 ## Example
 
 ```yaml

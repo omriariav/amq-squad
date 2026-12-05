@@ -66,6 +66,7 @@ already says.
 | "is this action approved" | `amq-squad verify action --project P --session S --gate TOPIC --action ACTION --target TARGET --json` |
 | "is this safe to merge" | `verify merge`, see "Merge and release evidence" |
 | "which roles exist" | `amq-squad roles --json` |
+| "convert this squad to plain AMQ" | `amq-squad export --project P` (dry run; `--write` writes the files) |
 | "which version is this" | `amq-squad version --json` |
 | "set up or launch a squad" | Wrong skill, use `amq-squad:wizard` |
 | "run the lead loop" | Wrong skill, use `amq-squad:orchestrator` |
