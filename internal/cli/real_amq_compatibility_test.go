@@ -434,8 +434,8 @@ func realAMQExternalWakeBaselineContract(t *testing.T, binary, version string) {
 	if len(lines) != 1 {
 		t.Fatalf("external wake injected %d non-empty lines after one post-baseline resend, want 1:\n%s", len(lines), injected)
 	}
-	if lines[0] != realAMQCoopWakeDoorbell {
-		t.Fatalf("AMQ %s standalone wake = %q, want fixed doorbell %q", version, lines[0], realAMQCoopWakeDoorbell)
+	if want := realAMQCoopWakeDoorbell(t, version); lines[0] != want {
+		t.Fatalf("AMQ %s standalone wake = %q, want fixed doorbell %q", version, lines[0], want)
 	}
 
 	_ = wake.Process.Kill()
