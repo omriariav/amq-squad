@@ -12,7 +12,26 @@ import (
 	"github.com/omriariav/amq-squad/v3/internal/amqexec"
 )
 
-const realAMQCoopWakeDoorbell = ": AMQ doorbell run amq drain --include-body then act on it"
+// AMQ changed its wake doorbell sentence in v0.174.0, when drain gained
+// --for-turn; releases before v0.174.0 ring the --include-body sentence.
+const (
+	realAMQDoorbellBefore0174 = ": AMQ doorbell run amq drain --include-body then act on it"
+	realAMQDoorbellFrom0174   = ": AMQ doorbell run amq drain --for-turn then act on actionable mail"
+)
+
+// realAMQCoopWakeDoorbell returns the doorbell sentence that the AMQ version
+// under test rings. A version that is not major.minor.patch fails the test,
+// because the expected sentence cannot be chosen for it.
+func realAMQCoopWakeDoorbell(t *testing.T, version string) string {
+	t.Helper()
+	if _, ok := parseSemverParts(version); !ok {
+		t.Fatalf("AMQ version %q is not major.minor.patch, so the expected doorbell sentence cannot be chosen", version)
+	}
+	if semverMeetsStableFloor(version, "0.174.0") {
+		return realAMQDoorbellFrom0174
+	}
+	return realAMQDoorbellBefore0174
+}
 
 type realWakeHarness struct {
 	t           *testing.T
